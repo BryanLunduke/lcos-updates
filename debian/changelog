@@ -1,3 +1,12 @@
+lcos-updates (1.1.0-3) unstable; urgency=medium
+
+  * Raise kept-back probe timeouts so a slow disk or a large cross-release
+    upgrade can finish classifying packages such as lunduke-linux-kernel on
+    the first check. Probe idle is 20s (was 8s), the per-probe hard cap is
+    30s (was 12s), and the whole classification pass is 120s (was 45s).
+
+ -- Lunduke Journal <bryan@lunduke.com>  Thu, 24 Dec 2026 20:40:00 +0000
+
 lcos-updates (1.1.0-2) unstable; urgency=medium
 
   * Port the fix for LCOS issue #212 (shipped in 1.0.2-1) to 1.1: BIOS

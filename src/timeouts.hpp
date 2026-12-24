@@ -35,9 +35,9 @@ constexpr int kStallInhibitSec = 30 * 60;
 /* Kept-back classification is its own pre-dpkg phase. Each probe is short.
  * The whole pass stops at kKeptClassifySec, and names still waiting are left
  * unclassified instead of being called extra packages. */
-constexpr int kKeptProbeIdleSec = 8;
-constexpr int kKeptProbeHardSec = 12;
-constexpr int kKeptClassifySec = 45;
+constexpr int kKeptProbeIdleSec = 20;
+constexpr int kKeptProbeHardSec = 30;
+constexpr int kKeptClassifySec = 120;
 
 /* apt-get --print-uris upgrade prints the download size and does not install. */
 constexpr int kDownloadSizeIdleSec = 30;
