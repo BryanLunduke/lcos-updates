@@ -1,3 +1,18 @@
+lcos-updates (1.1.0-5) unstable; urgency=medium
+
+  * At 1280x800, a large update list with new packages and a long status no
+    longer grows the window past the screen: the scrolling lists shrink so
+    the buttons, including Install updates, stay visible.
+  * Apt error text shown to the user no longer includes the suite codename
+    from mirror URLs.
+  * When apt stops an install because it would have to remove a package
+    (--no-remove), the window says so in plain language and names the
+    packages apt would remove.
+  * A version written with a zero epoch (0:2.0-1) now matches the same
+    version without an epoch (2.0-1).
+
+ -- Lunduke Journal <bryan@lunduke.com>  Mon, 28 Dec 2026 09:22:32 -0600
+
 lcos-updates (1.1.0-4) unstable; urgency=medium
 
   * Install passes --no-remove to apt-get -y install, so apt refuses to

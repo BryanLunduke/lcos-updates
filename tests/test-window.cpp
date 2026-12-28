@@ -2537,9 +2537,12 @@ int main(int main_argc, char** main_argv)
         const bool done = pump_until(10000, [&]() { return window->check_sensitive_for_test(); });
         pump_for(200);
         const std::string status = window->status_text_for_test();
-        expect(done && contains(status, "W: Failed to fetch http://ftp.fau.de/devuan/merged/dists/excalibur/InRelease  "
-                                        "Unable to connect to ftp.fau.de:http:"),
-               ("095-4 replay (" + tag + "): the real helper's apt lines reach the status").c_str());
+        /* Round 2 QA (M2-2): apt's lines still reach the status, with the
+         * suite codename replaced by neutral wording. */
+        expect(done && contains(status, "W: Failed to fetch http://ftp.fau.de/devuan/merged/dists/release/InRelease  "
+                                        "Unable to connect to ftp.fau.de:http:") &&
+                   Glib::ustring(status).lowercase().find("excalibur") == std::string::npos,
+               ("M2-2 (" + tag + "): the shown apt lines never contain the suite codename").c_str());
         if (c.total)
           expect(contains(status, "Could not connect to the update server"),
                  ("095-4 replay (" + tag + "): the check failed with the plain sentence").c_str());
@@ -2606,6 +2609,82 @@ int main(int main_argc, char** main_argv)
     set_timeout_ms(5000);
     unlink(reboot_marker.c_str());
     unlink(reboot_pkgs.c_str());
+  }
+
+  /* Round 2 QA (M2-1, M2-2, L2-1). */
+  {
+    const std::string saved_pkexec = std::getenv("LCOS_UPDATES_TEST_PKEXEC") ? std::getenv("LCOS_UPDATES_TEST_PKEXEC") : "";
+    const std::string stub = dir + "/pkexec-round2";
+    const std::string fixtures2 = fixtures + "/round2";
+    {
+      std::ofstream out(stub);
+      out << "#!/bin/sh\n"
+             "echo HELPER_READY >&2\n"
+             "sc=$(cat '" << dir << "/round2-scenario')\n"
+             "if [ \"$2\" = upgrade ]; then\n"
+             "  if [ \"$sc\" = noremove ]; then printf 'STATUS error\\nMSG The update was stopped because installing it would require removing another package (qa-old). Nothing was installed or removed. Check for updates again to review the list.\\n'; exit 1; fi\n"
+             "  printf 'STATUS success\\n'; exit 0\n"
+             "fi\n"
+             "cat '" << fixtures2 << "'/$sc.out\n";
+    }
+    chmod(stub.c_str(), 0755);
+    setenv("LCOS_UPDATES_TEST_PKEXEC", stub.c_str(), 1);
+    auto scenario = [&](const char* name) { std::ofstream(dir + "/round2-scenario") << name; };
+
+    /* M2-1: 41 updates, 12 new packages, long status. */
+    scenario("many");
+    UpdatesWindow* window = new_window();
+    window->test_click_check();
+    pump_until(10000, [&]() { return window->check_sensitive_for_test() && window->package_rows_for_test() > 0; });
+    pump_for(800);
+    const int big_h = window->allocated_height_for_test();
+    std::printf("M2-1 large batch window: %dx%d, screen %d\n", window->allocated_width_for_test(), big_h,
+                window->get_screen() ? window->get_screen()->get_height() : -1);
+    expect(window->package_rows_for_test() == 41, "M2-1: the large batch lists 41 updates");
+    expect(big_h <= 720, ("M2-1: the large batch window is at most 720px tall (" + std::to_string(big_h) + ")").c_str());
+    expect(window->buttons_inside_window_for_test(), "M2-1: the buttons are inside the large batch window");
+    expect(window->install_sensitive_for_test(), "M2-1: Install updates is available for the large batch");
+    window->test_click_install();
+    pump_until(3000, [&]() { return window->new_dialog_up_for_test(); });
+    pump_for(300);
+    expect(window->new_dialog_up_for_test(), "M2-1: Install asks before installing the 12 new packages");
+    destroy_window(window, pidfile);
+
+    /* M2-2: a failed fetch that names the suite codename. */
+    scenario("error");
+    {
+      std::ofstream(fixtures2 + "/error.out")
+          << "STATUS error\nMSG E: Failed to fetch http://deb.devuan.org/merged/dists/excalibur/InRelease  Could not connect to deb.devuan.org:80 (0.0.0.0). - connect (111: Connection refused)\n";
+    }
+    window = new_window();
+    window->test_click_check();
+    pump_until(10000, [&]() { return window->check_sensitive_for_test(); });
+    pump_for(400);
+    std::string status = window->status_text_for_test();
+    expect(contains(status, "Failed to fetch") && contains(status, "Could not connect"),
+           "M2-2: the failed fetch error is still shown and says why");
+    expect(Glib::ustring(status).lowercase().find("excalibur") == Glib::ustring::npos,
+           ("M2-2: the failed fetch error never shows the suite codename: " + status).c_str());
+    destroy_window(window, pidfile);
+
+    /* L2-1: the plain --no-remove message reaches the window unchanged. */
+    scenario("noremove");
+    window = new_window();
+    window->test_click_check();
+    pump_until(10000, [&]() { return window->check_sensitive_for_test() && window->package_rows_for_test() > 0; });
+    pump_for(400);
+    window->test_click_install();
+    pump_until(3000, [&]() { return window->new_dialog_up_for_test(); });
+    window->test_confirm_new_packages();
+    pump_until(10000, [&]() { return window->check_sensitive_for_test(); });
+    pump_for(400);
+    status = window->status_text_for_test();
+    expect(contains(status, "The update was stopped because installing it would require removing another package (qa-old).") &&
+               !contains(status, "remove is disabled"),
+           ("L2-1: the window shows the plain-language --no-remove message: " + status).c_str());
+    destroy_window(window, pidfile);
+    if (!saved_pkexec.empty())
+      setenv("LCOS_UPDATES_TEST_PKEXEC", saved_pkexec.c_str(), 1);
   }
 
   if (g_fails != 0) {
