@@ -946,6 +946,11 @@ std::string first_error_line(const std::string& out, const std::string& err)
    * (a postinst exit status, or "No space left on device"). A lock message
    * never reaches this path. dpkg --configure -a is not added: that hint is
    * only for an interrupted dpkg that has exited. */
+  /* Round 2 QA (L2-1): apt's --no-remove refusal ("E: Packages need to be
+   * removed but remove is disabled.") is jargon, and the first E: line drops
+   * the "will be REMOVED" list above it. Say it plainly, with the names. */
+  if (apt_says_remove_disabled(text))
+    return no_remove_message(text);
   if (!dpkg_error.empty()) {
     std::string msg = dpkg_error;
     if (!dpkg_detail.empty() && msg.find(dpkg_detail) == std::string::npos)
@@ -976,11 +981,14 @@ std::string first_error_line(const std::string& out, const std::string& err)
     return cause;
   if (!first_e.empty())
     return first_e;
+  std::string chosen;
   if (!first_err.empty())
-    return first_err;
-  if (!last.empty())
-    return trim_ws(last);
-  return "apt-get failed";
+    chosen = first_err;
+  else if (!last.empty())
+    chosen = trim_ws(last);
+  else
+    chosen = "apt-get failed";
+  return chosen;
 }
 
 /* Returns false when the caller should already have emitted an error and

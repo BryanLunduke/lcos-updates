@@ -1,0 +1,65 @@
+STATUS upgrades
+COUNT 60
+PKG pkg-00 1.0 2.0
+PKG pkg-01 1.0 2.0
+PKG pkg-02 1.0 2.0
+PKG pkg-03 1.0 2.0
+PKG pkg-04 1.0 2.0
+PKG pkg-05 1.0 2.0
+PKG pkg-06 1.0 2.0
+PKG pkg-07 1.0 2.0
+PKG pkg-08 1.0 2.0
+PKG pkg-09 1.0 2.0
+PKG pkg-10 1.0 2.0
+PKG pkg-11 1.0 2.0
+PKG pkg-12 1.0 2.0
+PKG pkg-13 1.0 2.0
+PKG pkg-14 1.0 2.0
+PKG pkg-15 1.0 2.0
+PKG pkg-16 1.0 2.0
+PKG pkg-17 1.0 2.0
+PKG pkg-18 1.0 2.0
+PKG pkg-19 1.0 2.0
+PKG pkg-20 1.0 2.0
+PKG pkg-21 1.0 2.0
+PKG pkg-22 1.0 2.0
+PKG pkg-23 1.0 2.0
+PKG pkg-24 1.0 2.0
+PKG pkg-25 1.0 2.0
+PKG pkg-26 1.0 2.0
+PKG pkg-27 1.0 2.0
+PKG pkg-28 1.0 2.0
+PKG pkg-29 1.0 2.0
+PKG pkg-30 1.0 2.0
+PKG pkg-31 1.0 2.0
+PKG pkg-32 1.0 2.0
+PKG pkg-33 1.0 2.0
+PKG pkg-34 1.0 2.0
+PKG pkg-35 1.0 2.0
+PKG pkg-36 1.0 2.0
+PKG pkg-37 1.0 2.0
+PKG pkg-38 1.0 2.0
+PKG pkg-39 1.0 2.0
+PKG lcos-verylongpackagename-verylongpackagename-verylongpackagename-verylongpackagename-verylongpackagename-verylongpackagename-amd64 1:2.0-1 1:2.1-1
+NEW newpkg-00 2:1.0-1
+NEW newpkg-01 2:1.0-1
+NEW newpkg-02 2:1.0-1
+NEW newpkg-03 2:1.0-1
+NEW newpkg-04 2:1.0-1
+NEW newpkg-05 2:1.0-1
+NEW newpkg-06 2:1.0-1
+NEW newpkg-07 2:1.0-1
+NEW newpkg-08 2:1.0-1
+NEW newpkg-09 2:1.0-1
+NEW newpkg-10 2:1.0-1
+NEW newpkg-11 2:1.0-1
+KEPT held-pkg
+HELD held-pkg
+PHASED phased-pkg
+KEPT extra-pkg
+REMOVE remover-pkg victim-a victim-b
+UNCLASSIFIED unknown-pkg
+UNUSED libold1
+UNUSED oldtool
+NEED Need to get 123 MB of archives.
+DISK After this operation, 456 MB of additional disk space will be used.

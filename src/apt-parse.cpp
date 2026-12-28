@@ -235,7 +235,23 @@ static std::string percent_decode(const std::string& text)
 
 std::string canonical_deb_version(const std::string& version)
 {
-  return percent_decode(version);
+  std::string out = percent_decode(version);
+  /* Round 2 QA (L2-2): an epoch of 0 is the same as no epoch. dpkg leaves
+   * epoch 0 out, but another source may write "0:". */
+  const std::string::size_type colon = out.find(':');
+  if (colon != std::string::npos && colon > 0) {
+    bool digits = true;
+    bool zero = true;
+    for (std::string::size_type i = 0; i < colon; ++i) {
+      if (out[i] < '0' || out[i] > '9')
+        digits = false;
+      else if (out[i] != '0')
+        zero = false;
+    }
+    if (digits && zero && colon + 1 < out.size())
+      out.erase(0, colon + 1);
+  }
+  return out;
 }
 
 bool deb_versions_match(const std::string& a, const std::string& b)
@@ -1527,6 +1543,10 @@ static std::string friendly_one_line(const std::string& msg, JobKind kind)
 
 std::string friendly_job_error(const std::string& msg, JobKind kind)
 {
+  /* Round 2 QA (L2-1): apt's --no-remove refusal is jargon. The helper
+   * normally rewrites it with the package names; this covers a bare line. */
+  if (apt_says_remove_disabled(msg) && msg.find("The update was stopped because") == std::string::npos)
+    return no_remove_message(msg);
   const std::string lower = lower_copy(msg);
   /* A partial refresh already says some indexes were skipped. Do not add a
    * proxy or offline hint on top of apt's own summary. */
@@ -1553,9 +1573,120 @@ std::string friendly_job_error(const std::string& msg, JobKind kind)
       out = friendly_one_line(msg, kind);
   }
   if (leave_fetch || is_helper_timeout_line(lower_copy(out)))
-    return out;
+    return scrub_codename(out);
   const std::string shown = lower_copy(out);
-  return append_fetch_hint(out, is_connect_failure(shown), is_resolve_failure(shown));
+  /* Round 2 QA (M2-2): apt's fetch errors quote the suite codename. */
+  return scrub_codename(append_fetch_hint(out, is_connect_failure(shown), is_resolve_failure(shown)));
+}
+
+static char ascii_lower(char ch)
+{
+  return static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+}
+
+static bool ci_equal_at(const std::string& text, std::size_t at, const char* word)
+{
+  for (std::size_t k = 0; word[k] != '\0'; ++k) {
+    if (at + k >= text.size() || ascii_lower(text[at + k]) != word[k])
+      return false;
+  }
+  return true;
+}
+
+std::string scrub_codename(const std::string& text)
+{
+  static const char kCodename[] = "excalibur";
+  static const char* const kSuffixes[] = {"-backports", "-security", "-updates"};
+  const std::size_t n = sizeof(kCodename) - 1;
+  std::string out;
+  out.reserve(text.size());
+  std::size_t i = 0;
+  while (i < text.size()) {
+    if (ascii_lower(text[i]) == kCodename[0] && ci_equal_at(text, i, kCodename)) {
+      i += n;
+      for (const char* suffix : kSuffixes) {
+        if (ci_equal_at(text, i, suffix)) {
+          i += std::strlen(suffix);
+          break;
+        }
+      }
+      /* "/dists/excalibur/InRelease" reads "/dists/release/InRelease";
+       * a bare suite name ("merged excalibur InRelease") reads "release". */
+      out += "release";
+      continue;
+    }
+    out.push_back(text[i]);
+    ++i;
+  }
+  return out;
+}
+
+bool apt_says_remove_disabled(const std::string& text)
+{
+  return lower_copy(text).find("remove is disabled") != std::string::npos;
+}
+
+static bool package_name_char(char ch)
+{
+  return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+         ch == '+' || ch == '-' || ch == '.' || ch == ':';
+}
+
+std::string no_remove_message(const std::string& apt_output)
+{
+  std::vector<std::string> names;
+  std::istringstream in(apt_output);
+  std::string line;
+  bool in_list = false;
+  while (std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
+    const std::string lower = lower_copy(line);
+    if (!in_list) {
+      if (lower.find("packages will be removed:") != std::string::npos ||
+          lower.find("packages would be removed:") != std::string::npos)
+        in_list = true;
+      continue;
+    }
+    /* The list is indented names separated by spaces. Anything else ends it. */
+    if (line.empty() || (line[0] != ' ' && line[0] != '\t'))
+      break;
+    std::istringstream words(line);
+    std::string word;
+    bool all_names = true;
+    std::vector<std::string> found;
+    while (words >> word) {
+      bool ok = !word.empty();
+      for (char ch : word)
+        ok = ok && package_name_char(ch);
+      if (!ok) {
+        all_names = false;
+        break;
+      }
+      found.push_back(word);
+    }
+    if (!all_names || found.empty())
+      break;
+    for (const std::string& name : found) {
+      if (std::find(names.begin(), names.end(), name) == names.end())
+        names.push_back(name);
+    }
+  }
+  std::string msg = "The update was stopped because installing it would require removing ";
+  if (names.empty()) {
+    msg += "another package";
+  } else {
+    msg += names.size() == 1 ? "another package (" : "other packages (";
+    for (std::size_t i = 0; i < names.size(); ++i) {
+      if (i > 0)
+        msg += ", ";
+      msg += names[i];
+    }
+    msg += ")";
+  }
+  msg += ". Nothing was installed or removed. Check for updates again to review the list";
+  msg += names.empty() ? ", including any kept-back packages." : ".";
+  return scrub_codename(msg);
 }
 
 void apply_held_packages(SimulateResult& result, const std::string& status_text)

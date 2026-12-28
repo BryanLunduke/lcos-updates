@@ -1,0 +1,5 @@
+STATUS upgrades
+COUNT 2
+PKG qa-k 1 2
+PKG qa-plain 1 2
+NEW qa-new 1

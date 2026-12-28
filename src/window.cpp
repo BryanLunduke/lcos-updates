@@ -752,7 +752,9 @@ bool UpdatesWindow::on_check_idle()
 
 void UpdatesWindow::set_status_text(const Glib::ustring& status)
 {
-  m_status.set_text(status);
+  /* Round 2 QA (M2-2): every status line passes here, so the suite codename
+   * from apt output can never reach the window or its notifications. */
+  m_status.set_text(scrub_codename(std::string(status)));
   m_status.select_region(0, 0);
   /* 0.9.7-2 (UL-6): refit only if the new text wraps to a different height
    * (apply_status_height); a rewrap from a user resize does not refit. */
@@ -841,6 +843,95 @@ bool UpdatesWindow::settle_fit()
   return false;
 }
 
+int UpdatesWindow::height_limit() const
+{
+  /* Round 2 QA (M2-1): keep the whole window, title bar included, inside the
+   * monitor work area. 100px covers the title bar, borders, placement, and a gap below the window. */
+  int area_h = 0;
+  if (get_realized()) {
+    const auto display = get_display();
+    const auto gdk_window = Glib::wrap(gtk_widget_get_window(const_cast<Gtk::Widget&>(static_cast<const Gtk::Widget&>(*this)).gobj()), true);
+    if (display && gdk_window) {
+      const auto monitor = display->get_monitor_at_window(gdk_window);
+      if (monitor) {
+        Gdk::Rectangle area;
+        monitor->get_workarea(area);
+        area_h = area.get_height();
+      }
+    }
+  }
+  if (area_h <= 200) {
+    if (const auto screen = get_screen())
+      area_h = screen->get_height();
+  }
+  if (area_h <= 200)
+    return 720;
+  int limit = area_h - 100;
+  /* Even on a tall screen, stay at a comfortable height; the lists scroll. */
+  if (limit > 720)
+    limit = 720;
+  if (limit < 320)
+    limit = 320;
+  return limit;
+}
+
+bool UpdatesWindow::fit_lists_to_screen()
+{
+  const int limit = height_limit();
+  int min_h = 0;
+  int nat_h = 0;
+  const int width = m_requested_width > 0 ? m_requested_width : kWindowWidth;
+  get_preferred_height_for_width(width, min_h, nat_h);
+  if (nat_h <= 0)
+    return false;
+  const int main_max = m_scroller.get_max_content_height();
+  const int new_max = m_new_scroller.get_max_content_height();
+  const int main_base = m_list_cap_base > 0 ? m_list_cap_base : 420;
+  constexpr int kNewBase = 160;
+  constexpr int kMinList = 72;
+  bool changed = false;
+  if (nat_h > limit) {
+    int over = nat_h - limit;
+    /* Shrink the main list first, then the New packages list. Both scroll. */
+    if (m_scroller.get_visible()) {
+      const int have = m_scroller.get_allocated_height();
+      const int room = have - kMinList;
+      if (room > 0) {
+        const int cut = over < room ? over : room;
+        m_scroller.set_max_content_height(have - cut);
+        over -= cut;
+        changed = true;
+      }
+    }
+    if (over > 0 && m_new_scroller.get_visible()) {
+      const int have = m_new_scroller.get_allocated_height();
+      const int room = have - kMinList;
+      if (room > 0) {
+        const int cut = over < room ? over : room;
+        m_new_scroller.set_max_content_height(have - cut);
+        over -= cut;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  /* Room to spare: give it back to lists that were shrunk earlier, without
+   * growing past the limit. */
+  int spare = limit - nat_h;
+  if (spare > 4 && m_new_scroller.get_visible() && new_max < kNewBase) {
+    const int want = new_max + spare < kNewBase ? new_max + spare : kNewBase;
+    m_new_scroller.set_max_content_height(want);
+    changed = true;
+    spare = 0;
+  }
+  if (spare > 4 && m_scroller.get_visible() && main_max < main_base) {
+    const int want = main_max + spare < main_base ? main_max + spare : main_base;
+    m_scroller.set_max_content_height(want);
+    changed = true;
+  }
+  return changed;
+}
+
 void UpdatesWindow::fit_height()
 {
   /* The window hugs its content: drop height left over from a taller state
@@ -863,6 +954,13 @@ void UpdatesWindow::fit_height()
   int width = 0;
   int height = 0;
   get_size(width, height);
+  m_requested_width = target_w;
+  /* Round 2 QA (M2-1): shrink (or restore) the scrolling lists so the
+   * natural height fits the screen. A change is measured on the next fit. */
+  if (fit_lists_to_screen()) {
+    queue_fit();
+    return;
+  }
   int min_h = 0;
   int nat_h = 0;
   get_preferred_height_for_width(target_w, min_h, nat_h);
@@ -870,7 +968,9 @@ void UpdatesWindow::fit_height()
    * size, which can already equal nat_h after the window grew by itself. */
   if (nat_h <= 0)
     return;
-  m_requested_width = target_w;
+  const int limit = height_limit();
+  if (nat_h > limit)
+    nat_h = limit;
   if (target_w > m_pending_width)
     m_pending_width = target_w;
   m_fit_nat_h = nat_h;
@@ -1013,7 +1113,10 @@ void UpdatesWindow::show_package_list()
         list_cap = 120;
     }
   }
+  m_list_cap_base = list_cap;
   m_scroller.set_max_content_height(list_cap);
+  if (m_new_scroller.get_max_content_height() < 160)
+    m_new_scroller.set_max_content_height(160);
   /* 0.9.7-2 (UL-1): no 780px widen; the columns fit the 560px window. */
   queue_fit();
   use_install_as_default();

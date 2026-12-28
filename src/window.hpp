@@ -195,6 +195,9 @@ private:
   void show_package_list();
   void hide_package_list();
   void fit_height();
+  int height_limit() const;
+  /* True when a list cap changed and the fit must run again. */
+  bool fit_lists_to_screen();
   void queue_fit();
   void run_queued_fit();
   void apply_status_height();
@@ -214,6 +217,8 @@ private:
   /* 0.9.7-2 (UL-6): natural height at the last fit. A text change refits only
    * if it changes this (a line wraps or unwraps), never on a user resize. */
   int m_fit_nat_h = 0;
+  /* Round 2 QA (M2-1): the main list cap chosen by show_package_list. */
+  int m_list_cap_base = 420;
   bool m_content_check_queued = false;
   void queue_content_check();
   void check_content_height();

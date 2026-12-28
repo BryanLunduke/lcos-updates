@@ -1,0 +1,2 @@
+STATUS error
+MSG E: Failed to fetch http://deb.devuan.org/merged/dists/excalibur/InRelease  Could not connect to deb.devuan.org:80 (0.0.0.0). - connect (111: Connection refused)

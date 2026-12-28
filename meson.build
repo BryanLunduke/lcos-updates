@@ -238,6 +238,21 @@ test(
   timeout: 120,
 )
 
+test_r16 = executable(
+  'test-r16',
+  'tests/test-r16.cpp',
+  include_directories: inc,
+  link_with: apt_parse,
+  install: false,
+)
+
+test(
+  'round2-qa-codename-no-remove-epoch',
+  test_r16,
+  args: [helper.full_path()],
+  timeout: 120,
+)
+
 test_grub = executable(
   'test-grub-pc',
   'tests/test-grub-pc.cpp',

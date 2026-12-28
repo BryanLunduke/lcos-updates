@@ -145,11 +145,12 @@ AptProgressNote apt_progress_note(const std::string& line, const std::string& cu
 /* Sentence for the line currently on screen. Placeholders never become a name. */
 std::string friendly_progress_text(const std::string& line, const std::string& phase);
 
-/* Percent-decode apt's filename version (%3a is the epoch colon). */
+/* Percent-decode apt's filename version (%3a is the epoch colon), and drop a
+ * leading zero epoch ("0:2.0-1" is the same version as "2.0-1"). */
 std::string canonical_deb_version(const std::string& version);
 
-/* True when two versions are the same after filename decoding.
- * An epoch (N:ver) is part of the version. */
+/* True when two versions are the same after filename decoding and dropping a
+ * zero epoch. A non-zero epoch (N:ver) is part of the version. */
 bool deb_versions_match(const std::string& a, const std::string& b);
 
 /* True for a Release/InRelease body whose Origin is Debian-Security, or whose
@@ -216,6 +217,18 @@ bool error_suggests_repair(const std::string& msg);
  * discard the other lines. */
 enum class JobKind { Check, Install };
 std::string friendly_job_error(const std::string& msg, JobKind kind);
+
+/* Replace the Devuan suite codename (excalibur, excalibur-updates,
+ * excalibur-security, excalibur-backports), in any letter case, with neutral
+ * wording so it is never shown to the user. */
+std::string scrub_codename(const std::string& text);
+
+/* True when apt refused to continue because --no-remove forbids a removal. */
+bool apt_says_remove_disabled(const std::string& text);
+
+/* Plain-language sentence for that refusal. Names the packages apt listed
+ * under "The following packages will be REMOVED" when apt_output has them. */
+std::string no_remove_message(const std::string& apt_output);
 
 /* One apt-get -s install simulation: removals, new packages, downgrades, Inst lines. */
 struct InstallPlan {
