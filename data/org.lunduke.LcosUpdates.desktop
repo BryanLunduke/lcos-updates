@@ -6,6 +6,6 @@ Exec=lcos-updates
 Icon=org.lunduke.LcosUpdates
 Terminal=false
 Hidden=false
-Categories=GTK;System;Settings;PackageManager;
+Categories=GTK;Settings;PackageManager;
 StartupWMClass=lcos-updates
 StartupNotify=true

@@ -5,7 +5,17 @@ Maintainer: LCOS <lcos@lunduke.com>
 Homepage: https://lunduke.com
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
-Build-Depends: xvfb, xauth
+Build-Depends: debhelper-compat (= 13),
+               meson,
+               ninja-build,
+               pkg-config,
+               g++,
+               libgtkmm-3.0-dev,
+               python3,
+               dpkg-dev,
+               fakeroot,
+               xvfb,
+               xauth
 
 Package: lcos-updates
 Architecture: amd64

@@ -1,3 +1,18 @@
+lcos-updates (1.1.0-4) unstable; urgency=medium
+
+  * Install passes --no-remove to apt-get -y install, so apt refuses to
+    remove a package during an upgrade instead of removing it.
+  * The GUI check and install timeout backstops now cover every helper
+    sub-phase: debconf inspection and the unused-package simulation during
+    a check, and the fallback second simulation, debconf note, grub-pc
+    preparation, and post-install classification, cache clean, and
+    unused-package simulation during an install.
+  * debian/control lists the full Build-Depends for clean-chroot builds.
+  * The desktop entry uses Categories=GTK;Settings;PackageManager; so
+    desktop-file-validate reports no hints.
+
+ -- Lunduke Journal <bryan@lunduke.com>  Sun, 27 Dec 2026 23:15:20 -0600
+
 lcos-updates (1.1.0-3) unstable; urgency=medium
 
   * Raise kept-back probe timeouts so a slow disk or a large cross-release

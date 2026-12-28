@@ -112,18 +112,31 @@ int main(int argc, char** argv)
   }
 
   {
-    static_assert(kCheckTimeoutSec >= kUpdateTimeoutSec + kSimulateTimeoutSec + kKeptClassifySec +
-                                     kDownloadSizeHardSec,
-                  "GUI check budget must cover update, simulate, kept-back probes, and size");
-    static_assert(kInstallTimeoutSec >= kUpdateTimeoutSec + kSimulateTimeoutSec + kKeptClassifySec +
-                                        kUpgradeTimeoutSec,
-                  "GUI install budget must cover update, probes, resimulate, and upgrade");
-    expect(kCheckTimeoutSec >= kUpdateTimeoutSec + kSimulateTimeoutSec + kKeptClassifySec +
-                                   kDownloadSizeHardSec,
-           "check deadline includes kept-back classification and the download size");
-    expect(kInstallTimeoutSec >=
-               kUpdateTimeoutSec + kSimulateTimeoutSec + kKeptClassifySec + kUpgradeTimeoutSec,
-           "install deadline includes kept-back classification");
+    /* Round 1 QA (L1): every helper sub-phase on the longest path. */
+    constexpr int kCheckPhases = kUpdateTimeoutSec + kSimulateTimeoutSec + kKeptClassifySec +
+                                 kDownloadSizeHardSec + kDebconfInspectHardSec +
+                                 kUnusedSimulateHardSec;
+    constexpr int kInstallPhases = kSimulateTimeoutSec + kUpdateTimeoutSec + kSimulateTimeoutSec +
+                                   kKeptClassifySec + kDebconfNoteHardSec + kGrubPcPrepHardSec +
+                                   kUpgradeTimeoutSec + kKeptClassifySec + kArchiveCleanHardSec +
+                                   kUnusedSimulateHardSec;
+    static_assert(kCheckTimeoutSec >= kCheckPhases,
+                  "GUI check budget must cover update, simulate, kept-back probes, size, "
+                  "debconf inspection, and the unused-package simulation");
+    static_assert(kInstallTimeoutSec >= kInstallPhases,
+                  "GUI install budget must cover both simulations, update, probes, debconf, "
+                  "grub-pc preparation, upgrade, and the post-install phases");
+    static_assert(kDebconfInspectHardSec == (3 + kTemplateProbeMax) * kDownloadSizeHardSec,
+                  "debconf inspection covers apt-cache show, the download, --print-uris, "
+                  "and one dpkg-deb --info per probed package");
+    static_assert(kGrubPcPrepHardSec == 2 * kShortToolHardSec,
+                  "grub-pc preparation covers grub-probe and debconf-set-selections");
+    expect(kCheckTimeoutSec >= kCheckPhases,
+           "check deadline includes kept-back classification, the download size, "
+           "debconf inspection, and the unused-package simulation");
+    expect(kInstallTimeoutSec >= kInstallPhases,
+           "install deadline includes the fallback second simulation, debconf, grub-pc "
+           "preparation, and the post-install classification, clean, and unused simulation");
     const char* check_timeout =
         "Timed out waiting for the update check. Check your network and try again.";
     const char* install_timeout = "Timed out while installing updates.";

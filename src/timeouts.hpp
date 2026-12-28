@@ -50,10 +50,54 @@ constexpr int kSimulateTimeoutSec = kSimulateHardCapSec;
 constexpr int kUpgradeTimeoutSec = kUpgradeHardCapSec;
 constexpr int kGuiTimeoutMarginSec = 30;
 
+/* Round 1 QA (L1): the remaining helper sub-phases, each with its own hard
+ * cap. apt-cache show, the template download, --print-uris, each
+ * dpkg-deb --info, and the download-size request share kDownloadSizeHardSec.
+ * grub-probe and debconf-set-selections each use the short-tool cap. */
+constexpr int kShortToolHardSec = 60;
+
+/* note_debconf() looks for templates in at most this many new packages. */
+constexpr int kTemplateProbeMax = 40;
+
+/* Check, note_debconf(result, true): apt-cache show, then for the new
+ * packages not already known to use debconf, one download-only install, one
+ * --print-uris pass, and one dpkg-deb --info per package. */
+constexpr int kDebconfInspectHardSec =
+    kDownloadSizeHardSec + kDownloadSizeHardSec + kDownloadSizeHardSec +
+    kTemplateProbeMax * kDownloadSizeHardSec;
+
+/* Check, simulate_unused(): apt-get -s autoremove uses the simulate cap. */
+constexpr int kUnusedSimulateHardSec = kSimulateHardCapSec;
+
+/* Install, note_debconf(sim, false): apt-cache show only; no deb inspection. */
+constexpr int kDebconfNoteHardSec = kDownloadSizeHardSec;
+
+/* Install, prepare_grub_pc(): grub-probe, then debconf-set-selections. */
+constexpr int kGrubPcPrepHardSec = 2 * kShortToolHardSec;
+
+/* Check: update, simulate, kept-back classification, download size,
+ * debconf inspection, and the unused-package simulation. */
 constexpr int kCheckTimeoutSec = kUpdateTimeoutSec + kSimulateTimeoutSec + kKeptClassifySec +
-                                 kDownloadSizeHardSec + kGuiTimeoutMarginSec;
-constexpr int kInstallTimeoutSec = kUpdateTimeoutSec + kSimulateTimeoutSec + kKeptClassifySec +
-                                   kUpgradeTimeoutSec + kGuiTimeoutMarginSec;
+                                 kDownloadSizeHardSec + kDebconfInspectHardSec +
+                                 kUnusedSimulateHardSec + kGuiTimeoutMarginSec;
+
+/* Install, simulate_unused() and clean_archive_cache() after the install:
+ * apt-get -s autoremove and apt-get clean, each on the simulate cap. */
+constexpr int kArchiveCleanHardSec = kSimulateHardCapSec;
+
+/* Install, worst path: the lists still match the check but the kept-back set
+ * does not, so the first simulation is followed by a refresh and a second
+ * simulation. Then kept-back classification, the debconf note, grub-pc
+ * preparation, and the install itself. After a successful install the helper
+ * still classifies kept-back packages, cleans the archive cache, and
+ * simulates unused packages before it reports. Once dpkg has started the GUI
+ * stops the kill clock, but an install that configures nothing never starts
+ * dpkg, so those post-install phases are counted too. The lists-changed path
+ * skips the first simulation, so it is shorter. */
+constexpr int kInstallTimeoutSec = kSimulateTimeoutSec + kUpdateTimeoutSec + kSimulateTimeoutSec +
+                                   kKeptClassifySec + kDebconfNoteHardSec + kGrubPcPrepHardSec +
+                                   kUpgradeTimeoutSec + kKeptClassifySec + kArchiveCleanHardSec +
+                                   kUnusedSimulateHardSec + kGuiTimeoutMarginSec;
 
 /* Polite SIGTERM window before SIGKILL of apt and its descendants.
  * Not used once a configuring dpkg is in the tree. A grace of 0 must not sleep. */

@@ -1677,8 +1677,6 @@ std::string read_debconf(const char* file)
   return read_limited((dir + "/" + file).c_str(), 32 * 1024 * 1024);
 }
 
-constexpr std::size_t kTemplateProbeMax = 40;
-
 const char* dpkg_deb_path()
 {
   if (geteuid() != 0) {
@@ -2801,6 +2799,10 @@ int do_upgrade(const std::vector<std::string>& pins)
   /* Round 15 (U-2): apt-get keeps installed debs by default; do not. */
   argv_store.push_back("-o");
   argv_store.push_back("APT::Keep-Downloaded-Packages=false");
+  /* Round 1 QA (M1): apt-get itself must refuse to remove a package, as
+   * Repair already does. The reviewed pins were checked one at a time; if
+   * the combined set would remove something, the install fails instead. */
+  argv_store.push_back("--no-remove");
   argv_store.push_back("install");
   /* New packages are not installed yet, so --only-upgrade would skip them.
    * The reviewed pins are the whole set, including those new packages. */
