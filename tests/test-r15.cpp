@@ -279,6 +279,26 @@ static void test_helper(const char* helper)
     const SimulateResult p = parse_protocol(r.out);
     const std::string argv = slurp(dir + "/argv");
     expect(has(argv, "APT::Keep-Downloaded-Packages=false"), "U-2: Install does not keep downloaded debs");
+    /* Round 1 QA (M1): the real apt-get install of the reviewed pins must
+     * carry --no-remove, so apt refuses a removal instead of doing it. */
+    bool saw_install = false;
+    bool install_no_remove = true;
+    {
+      std::istringstream lines(argv);
+      std::string line;
+      while (std::getline(lines, line)) {
+        const bool real_install = has(line, " -y ") && has(line, " install") &&
+                                  !has(line, " -s ") && !has(line, "--print-uris") &&
+                                  !has(line, "--download-only") && !has(line, "autoremove");
+        if (!real_install)
+          continue;
+        saw_install = true;
+        if (!has(line, " --no-remove"))
+          install_no_remove = false;
+      }
+    }
+    expect(saw_install && install_no_remove,
+           "M1: do_upgrade passes --no-remove to apt-get -y install");
     expect(slurp(dir + "/cleaned") == "clean\n", "U-2: apt-get clean runs after a successful install");
     expect(p.unused == std::vector<std::string>({"libold1", "oldtool"}),
            "U-2: unused packages are reported after Install");
